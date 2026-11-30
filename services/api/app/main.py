@@ -111,7 +111,15 @@ def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -
             stops=flight.stops,
         ))
     if not flight_quotes:
-        return recommend_trip_options(TripPriceSearchRequest(
+        return TripPriceSearchResponse(
+            recommendations=[],
+            rejected_options=0,
+            explored_departure_dates=0,
+            explored_airport_pairs=0,
+            explored_trip_lengths=[],
+            price_data_note="No usable round-trip flight itineraries were returned; hotel quotes were not ranked.",
+        )
+    return recommend_trip_options(TripPriceSearchRequest(
             destination=payload.destination,
             destination_country=payload.destination_country,
             origin_airport=payload.departure_id,
