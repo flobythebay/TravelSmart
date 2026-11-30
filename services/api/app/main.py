@@ -5,6 +5,7 @@ from app.schemas import InterpretTripRequest, TripIntent
 from app.trip_interpreter import interpret_trip
 from app.pricing import TripPriceSearchRequest, TripPriceSearchResponse, recommend_trip_options
 from app.flight_provider import FlightProviderError, search_google_flights
+from app.flight_normalizer import normalize_serpapi_flights
 
 app = FastAPI(title="TravelSmart API", version="0.1.0", description="AI-assisted flexible travel planning API.")
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.getenv("CORS_ORIGINS","http://localhost:3000").split(",")], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -36,7 +37,7 @@ def search_flights(
 ) -> dict:
     """Search Google Flights through SerpApi; results are provider-sourced and may change."""
     try:
-        return search_google_flights(
+        provider_payload = search_google_flights(
             departure_id=departure_id,
             arrival_id=arrival_id,
             outbound_date=outbound_date,
@@ -45,5 +46,12 @@ def search_flights(
             adults=adults,
             stops=None if max_stops is None else max_stops + 1,
         )
+        flights = normalize_serpapi_flights(provider_payload, currency=currency)
+        return {
+            "source": "serpapi_google_flights",
+            "currency": currency.upper(),
+            "result_count": len(flights),
+            "flights": [flight.model_dump() for flight in flights],
+        }
     except FlightProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
