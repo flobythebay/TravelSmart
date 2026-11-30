@@ -98,12 +98,23 @@ def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -
         # Google Flights round-trip results list outbound segments followed by return segments.
         if len(flight.segments) < 2:
             continue
+        outbound_segments = [
+            segment for segment in flight.segments
+            if segment.departure_time and segment.departure_time[:10] < payload.return_date.isoformat()
+        ]
+        return_segments = [
+            segment for segment in flight.segments
+            if segment.departure_time and segment.departure_time[:10] >= payload.return_date.isoformat()
+        ]
+        # Fall back to itinerary endpoints if provider timestamps are absent.
+        destination_segment = outbound_segments[-1] if outbound_segments else flight.segments[0]
+        return_origin_segment = return_segments[0] if return_segments else flight.segments[-1]
         flight_quotes.append(FlightQuote(
             departure_date=payload.outbound_date,
             return_date=payload.return_date,
             origin_airport=flight.departure_airport,
-            arrival_airport=flight.segments[0].arrival_airport,
-            return_departure_airport=flight.segments[-1].departure_airport,
+            arrival_airport=destination_segment.arrival_airport,
+            return_departure_airport=return_origin_segment.departure_airport,
             arrival_country=payload.destination_country,
             return_departure_country=payload.destination_country,
             price=flight.price,
