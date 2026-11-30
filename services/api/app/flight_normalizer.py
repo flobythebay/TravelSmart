@@ -93,7 +93,7 @@ def normalize_serpapi_flights(payload: dict[str, Any], currency: str = "USD") ->
                 currency=currency.upper(),
                 trip_type=item.get("type") if isinstance(item.get("type"), str) else None,
                 total_duration_minutes=total_duration if isinstance(total_duration, int) and total_duration >= 0 else None,
-                stops=max(0, len(segments) - 1),
+                stops=len(item.get("layovers", [])) if isinstance(item.get("layovers"), list) else 0,
                 departure_airport=segments[0].departure_airport,
                 arrival_airport=segments[-1].arrival_airport,
                 departure_time=segments[0].departure_time,
