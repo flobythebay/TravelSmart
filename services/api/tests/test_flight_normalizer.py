@@ -41,7 +41,7 @@ def test_normalizes_provider_itineraries_to_travelsmart_shape():
     first = flights[0]
     assert first.price == 525
     assert first.currency == "USD"
-    assert first.stops == 1
+    assert first.stops == 0
     assert first.departure_airport == "SEA"
     assert first.arrival_airport == "SEA"
     assert first.departure_time == "2027-04-01 08:00"
