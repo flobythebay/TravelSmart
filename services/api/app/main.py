@@ -120,28 +120,6 @@ def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -
             price_data_note="No usable round-trip flight itineraries were returned; hotel quotes were not ranked.",
         )
     return recommend_trip_options(TripPriceSearchRequest(
-            destination=payload.destination,
-            destination_country=payload.destination_country,
-            origin_airport=payload.departure_id,
-            currency=payload.currency,
-            earliest_departure=payload.outbound_date,
-            latest_departure=payload.outbound_date,
-            min_nights=payload.min_nights,
-            max_nights=payload.max_nights,
-            flight_quotes=[FlightQuote(
-                departure_date=payload.outbound_date,
-                return_date=payload.return_date,
-                origin_airport=payload.departure_id,
-                arrival_airport=payload.arrival_id,
-                return_departure_airport=payload.arrival_id,
-                arrival_country=payload.destination_country,
-                return_departure_country=payload.destination_country,
-                price=1,
-                currency=payload.currency,
-            )],
-            hotel_quotes=[],
-        ))
-    return recommend_trip_options(TripPriceSearchRequest(
         destination=payload.destination,
         destination_country=payload.destination_country,
         origin_airport=payload.departure_id,
