@@ -6,6 +6,7 @@ from app.trip_interpreter import interpret_trip
 from app.pricing import FlightQuote, HotelQuote, TripPriceSearchRequest, TripPriceSearchResponse, recommend_trip_options
 from app.flight_provider import FlightProviderError, search_google_flights
 from app.flight_normalizer import normalize_serpapi_flights
+from app.hotel_provider import HotelProviderError, search_amadeus_hotels
 from datetime import date
 from pydantic import BaseModel, Field
 
@@ -72,11 +73,12 @@ class LiveFlightHotelSearchRequest(BaseModel):
     max_stops: int | None = Field(default=None, ge=0, le=2)
     min_nights: int | None = Field(default=None, ge=1, le=89)
     max_nights: int | None = Field(default=None, ge=1, le=89)
-    hotel_quotes: list[HotelQuote] = Field(min_length=1, max_length=500)
+    hotel_quotes: list[HotelQuote] = Field(default_factory=list, max_length=500)
+    hotel_city_code: str | None = Field(default=None, min_length=3, max_length=3)
 
 @app.post("/api/v1/trips/live-recommendations", response_model=TripPriceSearchResponse)
 def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -> TripPriceSearchResponse:
-    """Search live flights, combine with supplied hotel quotes for matching dates, and rank total cost."""
+    """Search live flights and hotel offers (or supplied hotel quotes), then rank total cost."""
     if payload.return_date <= payload.outbound_date:
         raise HTTPException(status_code=422, detail="Return date must be after outbound date")
     try:
@@ -91,6 +93,27 @@ def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -
         )
     except FlightProviderError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    hotel_quotes = payload.hotel_quotes
+    if not hotel_quotes:
+        if not payload.hotel_city_code:
+            raise HTTPException(status_code=422, detail="Provide hotel_quotes or a hotel_city_code (IATA city code) for live hotel search.")
+        try:
+            hotel_quotes = search_amadeus_hotels(
+                city_code=payload.hotel_city_code,
+                check_in=payload.outbound_date,
+                check_out=payload.return_date,
+                adults=payload.adults,
+                currency=payload.currency,
+            )
+        except HotelProviderError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        if not hotel_quotes:
+            return TripPriceSearchResponse(
+                recommendations=[], rejected_options=0, explored_departure_dates=0,
+                explored_airport_pairs=0, explored_trip_lengths=[],
+                price_data_note="No hotel offers were returned for the requested city and dates.",
+            )
 
     normalized = normalize_serpapi_flights(provider_payload, currency=payload.currency)
     flight_quotes = []
@@ -140,5 +163,5 @@ def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -
         min_nights=payload.min_nights,
         max_nights=payload.max_nights,
         flight_quotes=flight_quotes,
-        hotel_quotes=payload.hotel_quotes,
+        hotel_quotes=hotel_quotes,
     ))
