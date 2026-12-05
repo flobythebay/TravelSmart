@@ -73,3 +73,64 @@ def test_live_recommendations_returns_empty_when_provider_has_no_round_trips(mon
 
     assert result.recommendations == []
     assert "No usable round-trip" in result.price_data_note
+
+
+def test_live_recommendations_fetches_hotel_quotes_when_city_code_is_given(monkeypatch):
+    monkeypatch.setattr(main, "search_google_flights", lambda **kwargs: {
+        "best_flights": [{
+            "price": 500,
+            "flights": [
+                {
+                    "departure_airport": {"id": "SEA", "time": "2027-04-01 08:00"},
+                    "arrival_airport": {"id": "HND", "time": "2027-04-01 11:00"},
+                },
+                {
+                    "departure_airport": {"id": "KIX", "time": "2027-04-10 14:00"},
+                    "arrival_airport": {"id": "SEA", "time": "2027-04-10 07:00"},
+                },
+            ],
+        }],
+    })
+    hotel_calls = []
+    def fake_hotels(**kwargs):
+        hotel_calls.append(kwargs)
+        return [HotelQuote(
+            check_in="2027-04-01", check_out="2027-04-10",
+            name="Live hotel", price=650, currency="USD",
+        )]
+    monkeypatch.setattr(main, "search_amadeus_hotels", fake_hotels)
+
+    request = main.LiveFlightHotelSearchRequest(
+        departure_id="SEA", arrival_id="HND",
+        outbound_date="2027-04-01", return_date="2027-04-10",
+        destination="Japan", destination_country="Japan",
+        origin_country="United States", hotel_city_code="TYO",
+    )
+    result = main.recommend_live_flight_hotel_options(request)
+
+    assert len(result.recommendations) == 1
+    assert result.recommendations[0].hotel_name == "Live hotel"
+    assert result.recommendations[0].total_price == 1150
+    assert hotel_calls == [{
+        "city_code": "TYO",
+        "check_in": request.outbound_date,
+        "check_out": request.return_date,
+        "adults": 1,
+        "currency": "USD",
+    }]
+
+
+def test_live_recommendations_requires_hotel_quotes_or_city_code(monkeypatch):
+    monkeypatch.setattr(main, "search_google_flights", lambda **kwargs: {"best_flights": []})
+    request = main.LiveFlightHotelSearchRequest(
+        departure_id="SEA", arrival_id="HND",
+        outbound_date="2027-04-01", return_date="2027-04-10",
+        destination="Japan", destination_country="Japan",
+        origin_country="United States",
+    )
+    try:
+        main.recommend_live_flight_hotel_options(request)
+    except Exception as exc:
+        assert "hotel_quotes or a hotel_city_code" in str(exc)
+    else:
+        raise AssertionError("Expected missing hotel search input to fail")
