@@ -81,7 +81,7 @@ Prerequisites: Node.js 22+, Python 3.12+, and Docker Desktop (optional).
 - A deterministic price-exploration endpoint that searches across supplied departure-date windows and trip lengths, compares same-country arrival/return airport pairs, joins matching flight + hotel quotes, and ranks complete-trip cost while preserving source booking URLs.
 - Search constraints for earliest/latest departure, minimum/maximum nights, origin, destination country, currency, stop count, and optional fixed destination airport. Results summarize how many departure dates, airport pairs, and trip lengths were represented in matching quotes.
 
-The current trip-intent interpreter can identify explicit dates and date ranges, broad month/season windows, trip length, budget scope, airline exclusions/preferences, stop limits, departure/arrival periods, and hotel transit/chain preferences. It also returns clarification questions when information is missing. Live hotel provider integrations, automated date-combination quote collection, persisted accounts, price alerts, and award inventory are future milestones. SerpApi-backed Google Flights search is available when `SERPAPI_API_KEY` is configured; it returns provider JSON and does not itself normalize quotes into the combined-cost recommendation endpoint. The recommendations endpoint currently consumes quote data supplied by a future provider adapter; it does not fetch live inventory itself. It can already explore and rank a provider's batch of quotes across flexible dates, trip lengths, and destination-country airport pairs, but it cannot discover quotes without a connected provider. Until providers are connected, the application labels its output as preference-understanding only and does not present mock data as live prices.
+The current trip-intent interpreter can identify explicit dates and date ranges, broad month/season windows, trip length, budget scope, airline exclusions/preferences, stop limits, departure/arrival periods, and hotel transit/chain preferences. It also returns clarification questions when information is missing. Live provider support is partially connected: SerpApi-backed Google Flights search and an optional Amadeus hotel-offer adapter can supply live quotes to the combined-cost endpoint. The Amadeus adapter searches hotels by IATA city code and requested stay dates, then normalizes the lowest valid offer per hotel. Provider credentials are optional for local development; callers can continue supplying normalized hotel quotes directly. Flexible multi-date collection, persisted accounts, price alerts, and award inventory remain future milestones. Live provider results depend on API access and may change before booking; TravelSmart does not guarantee final prices or availability.
 
 ## Roadmap
 
@@ -102,3 +102,32 @@ Do not commit `.env`, API keys, provider credentials, or personal loyalty accoun
 `POST /api/v1/trips/recommendations` accepts a batch of normalized flight and hotel quotes plus exploration constraints. For example, set `earliest_departure` / `latest_departure` and `min_nights` / `max_nights` to compare a flexible travel window. With `allow_same_country_airports: true` (the default), both the arrival airport and the return-departure airport may vary, but both must remain in `destination_country`. Set `allow_same_country_airports: false` and `preferred_destination_airport` to pin the arrival airport.
 
 The response ranks matched flight + hotel combinations by their combined price and includes `explored_departure_dates`, `explored_airport_pairs`, and `explored_trip_lengths` so the UI can explain the search breadth. Booking URLs are passed through from the quote source; TravelSmart does not manufacture booking links. Quotes are not treated as live or verified unless a provider integration supplies them.
+
+
+### Live flight + hotel recommendations
+
+`POST /api/v1/trips/live-recommendations` searches round-trip flights through SerpApi and combines them with hotel quotes for the exact requested check-in/check-out dates. Provide either:
+
+- `hotel_quotes`: normalized hotel quotes supplied by the caller; or
+- `hotel_city_code`: a three-letter IATA city code (for example, `TYO`) to fetch offers from Amadeus.
+
+For Amadeus live hotel search, configure `AMADEUS_API_KEY` and `AMADEUS_API_SECRET`. The default `AMADEUS_API_BASE_URL` is the Amadeus test environment; use `https://api.amadeus.com` for production credentials. The API currently searches a bounded set of up to 100 hotel IDs returned for the city. Hotel offers are normalized to the lowest valid total price for each hotel. Set `SERPAPI_API_KEY` for live flight search. Without the relevant provider credentials, the endpoint returns a clear service error rather than fabricated prices.
+
+Example request using provider-backed hotel search:
+
+```json
+{
+  "departure_id": "SEA",
+  "arrival_id": "HND",
+  "outbound_date": "2027-04-01",
+  "return_date": "2027-04-10",
+  "destination": "Tokyo",
+  "destination_country": "Japan",
+  "origin_country": "United States",
+  "hotel_city_code": "TYO",
+  "currency": "USD",
+  "adults": 1
+}
+```
+
+The endpoint ranks matching flight + hotel combinations by total cash price. The current Amadeus adapter does not yet attach a direct hotel booking URL, so only booking links returned by a provider are exposed in recommendation results.
