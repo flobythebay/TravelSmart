@@ -131,3 +131,9 @@ Example request using provider-backed hotel search:
 ```
 
 The endpoint ranks matching flight + hotel combinations by total cash price. The current Amadeus adapter does not yet attach a direct hotel booking URL, so only booking links returned by a provider are exposed in recommendation results.
+
+### Frontend live-search flow
+
+After interpreting a trip description, the web app presents a live-search form for the exact outbound and return dates, origin and destination airport codes, destination city/country, origin country, and Amadeus hotel city code. Submitting the form calls `POST /api/v1/trips/live-recommendations` and displays complete flight + hotel matches sorted by combined price. Provider booking URLs are shown only when a provider supplies them.
+
+The live search currently checks one exact date pair and one selected airport pair; it does not yet automatically explore every date in a flexible month or discover airport codes from city names. Configure `SERPAPI_API_KEY` for flights and `AMADEUS_API_KEY` / `AMADEUS_API_SECRET` for hotel offers. A successful intent interpretation does not imply live provider credentials are configured.
