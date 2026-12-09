@@ -149,3 +149,29 @@ def test_strict_airport_mode_requires_and_enforces_preferred_airport():
     result = recommend_trip_options(request)
     assert result.recommendations == []
     assert result.rejected_options == 1
+
+
+
+def test_exploration_metrics_include_eligible_flights_without_matching_hotels():
+    request = TripPriceSearchRequest(
+        destination="Japan",
+        destination_country="Japan",
+        origin_airport="SEA",
+        flight_quotes=[
+            FlightQuote(departure_date="2027-05-01", return_date="2027-05-09",
+                        origin_airport="SEA", arrival_airport="HND",
+                        return_departure_airport="KIX", arrival_country="Japan",
+                        return_departure_country="Japan", price=700, currency="USD"),
+        ],
+        hotel_quotes=[
+            HotelQuote(check_in="2027-05-02", check_out="2027-05-09",
+                       name="Mismatched stay", price=600, currency="USD"),
+        ],
+    )
+
+    result = recommend_trip_options(request)
+
+    assert result.recommendations == []
+    assert result.explored_departure_dates == 1
+    assert result.explored_airport_pairs == 1
+    assert result.explored_trip_lengths == [8]
