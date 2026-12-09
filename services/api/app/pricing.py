@@ -106,6 +106,9 @@ def recommend_trip_options(request: TripPriceSearchRequest) -> TripPriceSearchRe
     currency = request.currency.upper()
     recommendations: list[TripPriceRecommendation] = []
     rejected = 0
+    explored_departure_dates: set[date] = set()
+    explored_airport_pairs: set[tuple[str, str]] = set()
+    explored_trip_lengths: set[int] = set()
 
     for flight in request.flight_quotes:
         nights = (flight.return_date - flight.departure_date).days
@@ -143,6 +146,15 @@ def recommend_trip_options(request: TripPriceSearchRequest) -> TripPriceSearchRe
             rejected += 1
             continue
 
+        # Count eligible flight quotes independently of whether a matching hotel
+        # quote exists. These metrics describe search coverage, not just results.
+        explored_departure_dates.add(flight.departure_date)
+        explored_airport_pairs.add((
+            flight.arrival_airport.upper(),
+            flight.return_departure_airport.upper(),
+        ))
+        explored_trip_lengths.add(nights)
+
         matching_hotels = [
             hotel for hotel in request.hotel_quotes
             if hotel.check_in == flight.departure_date
@@ -176,11 +188,9 @@ def recommend_trip_options(request: TripPriceSearchRequest) -> TripPriceSearchRe
     return TripPriceSearchResponse(
         recommendations=recommendations[:20],
         rejected_options=rejected,
-        explored_departure_dates=len({item.departure_date for item in recommendations}),
-        explored_airport_pairs=len({
-            (item.arrival_airport, item.return_departure_airport) for item in recommendations
-        }),
-        explored_trip_lengths=sorted({item.nights for item in recommendations}),
+        explored_departure_dates=len(explored_departure_dates),
+        explored_airport_pairs=len(explored_airport_pairs),
+        explored_trip_lengths=sorted(explored_trip_lengths),
         price_data_note=(
             "Recommendations use only the quotes supplied to this endpoint; prices and "
             "availability are not independently verified."
