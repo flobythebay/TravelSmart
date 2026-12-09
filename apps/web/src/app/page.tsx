@@ -162,7 +162,8 @@ export default function Home() {
       hotel_city_code: searchForm.hotelCityCode.trim().toUpperCase(),
       currency: searchForm.currency.trim().toUpperCase(),
       adults: 1,
-      max_stops: result?.avoid_layovers ? 0 : result?.max_stops == null ? null : Math.min(result.max_stops, 2)
+      max_stops: result?.avoid_layovers ? 0 : result?.max_stops == null ? null : Math.min(result.max_stops, 2),
+      excluded_airlines: result?.excluded_airlines ?? []
     };
 
     try {
