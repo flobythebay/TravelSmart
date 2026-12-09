@@ -134,3 +134,40 @@ def test_live_recommendations_requires_hotel_quotes_or_city_code(monkeypatch):
         assert "hotel_quotes or a hotel_city_code" in str(exc)
     else:
         raise AssertionError("Expected missing hotel search input to fail")
+
+
+
+def test_live_recommendations_filters_excluded_airlines(monkeypatch):
+    monkeypatch.setattr(main, "search_google_flights", lambda **kwargs: {
+        "best_flights": [{
+            "price": 450,
+            "flights": [
+                {
+                    "departure_airport": {"id": "SEA", "time": "2027-04-01 08:00"},
+                    "arrival_airport": {"id": "HND", "time": "2027-04-01 11:00"},
+                    "airline": "Excluded Air",
+                },
+                {
+                    "departure_airport": {"id": "HND", "time": "2027-04-10 14:00"},
+                    "arrival_airport": {"id": "SEA", "time": "2027-04-10 07:00"},
+                    "airline": "Excluded Air",
+                },
+            ],
+        }],
+    })
+    request = main.LiveFlightHotelSearchRequest(
+        departure_id="SEA", arrival_id="HND",
+        outbound_date="2027-04-01", return_date="2027-04-10",
+        destination="Japan", destination_country="Japan",
+        origin_country="United States",
+        excluded_airlines=[" excluded air "],
+        hotel_quotes=[
+            HotelQuote(check_in="2027-04-01", check_out="2027-04-10",
+                       name="Japan hotel", price=700, currency="USD"),
+        ],
+    )
+
+    result = main.recommend_live_flight_hotel_options(request)
+
+    assert result.recommendations == []
+    assert "No usable round-trip" in result.price_data_note
