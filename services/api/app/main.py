@@ -71,6 +71,7 @@ class LiveFlightHotelSearchRequest(BaseModel):
     currency: str = Field(default="USD", min_length=3, max_length=3)
     adults: int = Field(default=1, ge=1, le=9)
     max_stops: int | None = Field(default=None, ge=0, le=2)
+    excluded_airlines: list[str] = Field(default_factory=list, max_length=20)
     min_nights: int | None = Field(default=None, ge=1, le=89)
     max_nights: int | None = Field(default=None, ge=1, le=89)
     hotel_quotes: list[HotelQuote] = Field(default_factory=list, max_length=500)
@@ -117,7 +118,11 @@ def recommend_live_flight_hotel_options(payload: LiveFlightHotelSearchRequest) -
 
     normalized = normalize_serpapi_flights(provider_payload, currency=payload.currency)
     flight_quotes = []
+    excluded_airlines = {name.strip().casefold() for name in payload.excluded_airlines if name.strip()}
     for flight in normalized:
+        # Exclusions are hard constraints; preferred airlines remain ranking preferences.
+        if excluded_airlines and any(airline.casefold() in excluded_airlines for airline in flight.airlines):
+            continue
         # Google Flights round-trip results list outbound segments followed by return segments.
         if len(flight.segments) < 2:
             continue
