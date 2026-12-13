@@ -61,14 +61,14 @@ def search_flights(
 
 
 class LiveFlightHotelSearchRequest(BaseModel):
-    departure_id: str = Field(min_length=3, max_length=80)
-    arrival_id: str = Field(min_length=3, max_length=80)
+    departure_id: str = Field(min_length=3, max_length=4, pattern=r"^[A-Za-z0-9]{3,4}$")
+    arrival_id: str = Field(min_length=3, max_length=4, pattern=r"^[A-Za-z0-9]{3,4}$")
     outbound_date: date
     return_date: date
     destination: str = Field(min_length=1, max_length=120)
     destination_country: str = Field(min_length=2, max_length=80)
     origin_country: str = Field(min_length=2, max_length=80)
-    currency: str = Field(default="USD", min_length=3, max_length=3)
+    currency: str = Field(default="USD", min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")
     adults: int = Field(default=1, ge=1, le=9)
     max_stops: int | None = Field(default=None, ge=0, le=2)
     excluded_airlines: list[str] = Field(default_factory=list, max_length=20)
