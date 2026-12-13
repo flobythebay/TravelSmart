@@ -144,3 +144,8 @@ The live search currently checks one exact date pair and one selected airport pa
 The live recommendation request accepts `excluded_airlines` as a hard constraint. Any returned itinerary containing an excluded carrier is removed before flight + hotel matching; preferred airlines remain preferences and are not treated as exclusions. The frontend forwards the exclusions extracted from the trip description.
 
 The deterministic quote explorer reports departure-date, airport-pair, and trip-length coverage from eligible flight quotes, even when no hotel quote matches those flights. This distinguishes the breadth of flight quotes evaluated from the number of complete trip recommendations produced.
+
+
+### Live search input validation
+
+The live search API validates airport identifiers as 3–4 character alphanumeric codes and currency values as three-letter alphabetic codes. Invalid values are rejected at request validation rather than being sent to the flight provider.
