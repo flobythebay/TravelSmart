@@ -171,3 +171,31 @@ def test_live_recommendations_filters_excluded_airlines(monkeypatch):
 
     assert result.recommendations == []
     assert "No usable round-trip" in result.price_data_note
+
+
+
+def test_live_search_rejects_malformed_airport_identifiers_and_currency():
+    import pytest
+    from pydantic import ValidationError
+
+    valid = {
+        "departure_id": "SEA",
+        "arrival_id": "HND",
+        "outbound_date": "2027-04-01",
+        "return_date": "2027-04-10",
+        "destination": "Japan",
+        "destination_country": "Japan",
+        "origin_country": "United States",
+        "hotel_quotes": [
+            HotelQuote(check_in="2027-04-01", check_out="2027-04-10",
+                       name="Japan hotel", price=700, currency="USD"),
+        ],
+    }
+
+    for field, value in [
+        ("departure_id", "SEATTLE"),
+        ("arrival_id", "H@D"),
+        ("currency", "US"),
+    ]:
+        with pytest.raises(ValidationError):
+            main.LiveFlightHotelSearchRequest(**{**valid, field: value})
