@@ -175,3 +175,41 @@ def test_exploration_metrics_include_eligible_flights_without_matching_hotels():
     assert result.explored_departure_dates == 1
     assert result.explored_airport_pairs == 1
     assert result.explored_trip_lengths == [8]
+
+
+def test_matches_all_hotels_for_same_stay_and_filters_currency():
+    request = TripPriceSearchRequest(
+        destination="Japan",
+        destination_country="Japan",
+        origin_airport="SEA",
+        currency="USD",
+        flight_quotes=[
+            FlightQuote(
+                departure_date="2027-06-01", return_date="2027-06-08",
+                origin_airport="SEA", arrival_airport="HND",
+                return_departure_airport="KIX", arrival_country="Japan",
+                return_departure_country="Japan", price=500, currency="USD",
+            ),
+        ],
+        hotel_quotes=[
+            HotelQuote(
+                check_in="2027-06-01", check_out="2027-06-08",
+                name="Higher priced hotel", price=900, currency="USD",
+            ),
+            HotelQuote(
+                check_in="2027-06-01", check_out="2027-06-08",
+                name="Lower priced hotel", price=600, currency="USD",
+            ),
+            HotelQuote(
+                check_in="2027-06-01", check_out="2027-06-08",
+                name="Different currency", price=100, currency="EUR",
+            ),
+        ],
+    )
+
+    result = recommend_trip_options(request)
+
+    assert [item.hotel_name for item in result.recommendations] == [
+        "Lower priced hotel", "Higher priced hotel",
+    ]
+    assert [item.total_price for item in result.recommendations] == [1100, 1400]
