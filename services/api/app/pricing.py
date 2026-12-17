@@ -110,6 +110,13 @@ def recommend_trip_options(request: TripPriceSearchRequest) -> TripPriceSearchRe
     explored_airport_pairs: set[tuple[str, str]] = set()
     explored_trip_lengths: set[int] = set()
 
+    # Index hotel quotes once so each flight only inspects stays for its
+    # exact dates and currency instead of scanning the full hotel list.
+    hotels_by_stay: dict[tuple[date, date, str], list[HotelQuote]] = {}
+    for hotel in request.hotel_quotes:
+        key = (hotel.check_in, hotel.check_out, hotel.currency.upper())
+        hotels_by_stay.setdefault(key, []).append(hotel)
+
     for flight in request.flight_quotes:
         nights = (flight.return_date - flight.departure_date).days
         if flight.origin_airport.upper() != request.origin_airport.upper():
@@ -155,12 +162,10 @@ def recommend_trip_options(request: TripPriceSearchRequest) -> TripPriceSearchRe
         ))
         explored_trip_lengths.add(nights)
 
-        matching_hotels = [
-            hotel for hotel in request.hotel_quotes
-            if hotel.check_in == flight.departure_date
-            and hotel.check_out == flight.return_date
-            and hotel.currency.upper() == currency
-        ]
+        matching_hotels = hotels_by_stay.get(
+            (flight.departure_date, flight.return_date, currency),
+            [],
+        )
         for hotel in matching_hotels:
             links = {}
             if flight.booking_url:
